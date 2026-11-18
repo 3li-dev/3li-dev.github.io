@@ -27,7 +27,7 @@ window.addEventListener("resize", updateNavigation);
 
 updateNavigation();
 
-// Open and close the gallery
+// Open and close the galler.    y
 if (folderButton && photoGallery) {
     folderButton.addEventListener("click", async () => {
 
