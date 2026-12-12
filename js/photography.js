@@ -1,11 +1,18 @@
+
 document.addEventListener("DOMContentLoaded", () => {
 
     const wall = document.getElementById("photoWall");
     if (!wall) return;
 
-    let photos = [...wall.querySelectorAll(".photo-card")];
+    // PHOTOGRAPHS
+
+    const allPhotos = [...wall.querySelectorAll(".photo-card")];
+    let photos = [...allPhotos];
 
     const shuffleBtn = document.getElementById("shuffleBtn");
+    const filterContainer = document.getElementById("photoFilters");
+
+    // IMAGE VIEWER
 
     const viewer = document.getElementById("imageViewer");
     const viewerImage = document.getElementById("viewerImage");
@@ -72,10 +79,138 @@ document.addEventListener("DOMContentLoaded", () => {
 
     }
 
+
     applyPositions();
 
 
-    // SHUFFLE
+    // PHOTO CATEGORY FILTERING
+
+    function createFilters() {
+
+        if (!filterContainer) return;
+
+        // Find all unique categories.
+        const categories = [...new Set(
+            allPhotos
+                .map(photo => photo.dataset.category)
+                .filter(category => category && category.trim())
+        )];
+
+        // Clear existing filters.
+        filterContainer.innerHTML = "";
+
+        // Create the All button.
+        const allButton = document.createElement("button");
+
+        allButton.className = "filter-btn active";
+        allButton.textContent = "All";
+        allButton.dataset.filter = "all";
+        allButton.setAttribute("aria-pressed", "true");
+
+        filterContainer.appendChild(allButton);
+
+        // Generate category buttons.
+        categories.forEach(category => {
+
+            const button = document.createElement("button");
+
+            button.className = "filter-btn";
+            button.dataset.filter = category;
+
+            // Display client names separately.
+            if (category.startsWith("client:")) {
+
+                button.textContent = category.replace(
+                    "client:",
+                    "Client: "
+                );
+
+            } else {
+
+                button.textContent =
+                    category.charAt(0).toUpperCase() +
+                    category.slice(1);
+
+            }
+
+            button.setAttribute("aria-pressed", "false");
+
+            filterContainer.appendChild(button);
+
+        });
+
+    }
+
+
+    function filterPhotos(selectedFilter) {
+
+        // Update the visible photographs.
+        photos = allPhotos.filter(photo => {
+
+            const category = photo.dataset.category;
+
+            return selectedFilter === "all" ||
+                category === selectedFilter;
+
+        });
+
+        // Hide photographs that do not match.
+        allPhotos.forEach(photo => {
+
+            const shouldShow = photos.includes(photo);
+
+            photo.classList.toggle(
+                "is-filtered-out",
+                !shouldShow
+            );
+
+        });
+
+        // Close the viewer when changing categories.
+        if (viewer.classList.contains("active")) {
+            closeViewer();
+        }
+
+        // Reset positions for the visible photographs.
+        applyPositions();
+
+    }
+
+
+    if (filterContainer) {
+
+        createFilters();
+
+        filterContainer.addEventListener("click", event => {
+
+            const button = event.target.closest(".filter-btn");
+
+            if (!button) return;
+
+            const selectedFilter = button.dataset.filter;
+
+            // Update active button styling.
+            filterContainer.querySelectorAll(".filter-btn").forEach(btn => {
+
+                const isActive = btn === button;
+
+                btn.classList.toggle("active", isActive);
+
+                btn.setAttribute(
+                    "aria-pressed",
+                    String(isActive)
+                );
+
+            });
+
+            filterPhotos(selectedFilter);
+
+        });
+
+    }
+
+
+    // SHUFFLE ARRAY
 
     function shuffleArray(array) {
 
@@ -85,7 +220,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
             const j = Math.floor(Math.random() * (i + 1));
 
-            [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+            [shuffled[i], shuffled[j]] =
+                [shuffled[j], shuffled[i]];
 
         }
 
@@ -94,10 +230,13 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
 
+    // SHUFFLE PHOTOGRAPHS
+
     if (shuffleBtn) {
 
         shuffleBtn.addEventListener("click", () => {
 
+            // Only shuffle currently visible photographs.
             if (isMobile()) {
 
                 const shuffled = shuffleArray(photos);
@@ -108,13 +247,16 @@ document.addEventListener("DOMContentLoaded", () => {
                 );
 
                 shuffled.forEach(photo => {
+
                     wall.insertBefore(photo, firstDecoration);
+
                 });
 
-                // Update the order used by next / previous.
-                photos = [...wall.querySelectorAll(".photo-card")];
+                // Update the visible photo order.
+                photos = shuffled;
 
                 return;
+
             }
 
             photos.forEach(photo => {
@@ -151,11 +293,12 @@ document.addEventListener("DOMContentLoaded", () => {
 
     // DRAG PHOTOGRAPHS
 
-    photos.forEach(photo => {
+    allPhotos.forEach(photo => {
 
         photo.addEventListener("pointerdown", event => {
 
             if (isMobile() || event.button !== 0) return;
+            if (photo.classList.contains("is-filtered-out")) return;
 
             activeCard = photo;
             suppressClick = false;
@@ -222,8 +365,10 @@ document.addEventListener("DOMContentLoaded", () => {
 
         }
 
+
         photo.addEventListener("pointerup", stopDragging);
         photo.addEventListener("pointercancel", stopDragging);
+
 
         photo.addEventListener("click", () => {
 
@@ -232,7 +377,11 @@ document.addEventListener("DOMContentLoaded", () => {
                 return;
             }
 
-            openViewer(photos.indexOf(photo));
+            const index = photos.indexOf(photo);
+
+            if (index !== -1) {
+                openViewer(index);
+            }
 
         });
 
@@ -263,7 +412,10 @@ document.addEventListener("DOMContentLoaded", () => {
             // If the full-size image fails, use the wall version.
             viewerImage.onerror = null;
 
-            console.error("Could not load full-size photograph:", fullImage);
+            console.error(
+                "Could not load full-size photograph:",
+                fullImage
+            );
 
             viewerImage.src = image.currentSrc || image.src;
 
@@ -280,7 +432,7 @@ document.addEventListener("DOMContentLoaded", () => {
         viewerCounter.textContent =
             `${String(currentIndex + 1).padStart(2, "0")} / ${String(photos.length).padStart(2, "0")}`;
 
-        // Open the viewer and request the full-size image.
+        // Open viewer.
         viewer.classList.add("active");
         viewer.setAttribute("aria-hidden", "false");
 
@@ -313,6 +465,7 @@ document.addEventListener("DOMContentLoaded", () => {
         closeBtn.addEventListener("click", closeViewer);
     }
 
+
     viewer.addEventListener("click", event => {
 
         if (event.target === viewer) {
@@ -330,15 +483,18 @@ document.addEventListener("DOMContentLoaded", () => {
 
     }
 
+
     function previousPhoto() {
 
         openViewer(currentIndex - 1);
 
     }
 
+
     if (nextBtn) {
         nextBtn.addEventListener("click", nextPhoto);
     }
+
 
     if (prevBtn) {
         prevBtn.addEventListener("click", previousPhoto);
@@ -370,14 +526,18 @@ document.addEventListener("DOMContentLoaded", () => {
 
     // IMAGE ERROR HANDLING
 
-    photos.forEach(photo => {
+    allPhotos.forEach(photo => {
 
         const image = photo.querySelector("img");
+
         if (!image) return;
 
         image.addEventListener("error", () => {
 
-            console.error("Could not load wall photograph:", image.src);
+            console.error(
+                "Could not load wall photograph:",
+                image.src
+            );
 
         });
 
