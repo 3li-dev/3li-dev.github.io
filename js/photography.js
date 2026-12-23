@@ -83,8 +83,6 @@ document.addEventListener("DOMContentLoaded", () => {
     applyPositions();
 
 
-    // PHOTO CATEGORY FILTERING
-
     function createFilters() {
 
         if (!filterContainer) return;
